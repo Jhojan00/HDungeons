@@ -1,0 +1,32 @@
+# Modules.
+Game: {
+  Drawing
+  Saver
+  State
+  Player
+  World
+  UI
+}
+
+Terminal
+
+# Connections.
+Game.Saver -> Game.State: {
+  label: loads
+}
+
+Game.State -> Game.Player: {
+  label: sets
+}
+Game.State -> Game.UI: {
+  label: updates
+}
+Game.Player -> Game.Drawing
+Game.UI -> Game.Drawing
+Game.World -> Game.Drawing
+Game.Player -> Game.World: {
+  label: Interacts
+}
+Game.Drawing -> Terminal: {
+  label: outputs
+}
