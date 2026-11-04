@@ -1,10 +1,68 @@
-from hgext.absorb import command
 import random
+from dataclasses import dataclass
+from enum import StrEnum
 
 
 def clamp(a: int, b: int, value: int) -> int:
     """Clamps a value between `a` and `b`."""
     return min(max(a, value), b)
+
+
+class CellRepr(StrEnum):
+    Wall = "█"
+
+
+@dataclass(slots=True)
+class Cell:
+    kind: CellRepr
+
+
+class Room:
+    """Dungeon room represented with cells.
+
+    Attributes:
+        cells: A width*height list of cells that represent the room.
+
+    """
+
+    def __init__(self, x: int, y: int, width: int, height: int):
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+
+        self.cells = self._build_cells()
+
+    def _build_cells(self) -> list[list[Cell | None]]:
+        """Initializates a grid of cells for the room."""
+        cells: list[list[Cell | None]] = []
+
+        x1 = self.x
+        y1 = self.y
+
+        x2 = self.x + self.width
+        y2 = self.y + self.height
+
+        for pos_y in range(y1, y2):
+            cells.append([])
+            for pos_x in range(x1, x2):
+                if pos_y in (y1, y2 - 1) or pos_x in (x1, x2 - 1):
+                    cells[-1].append(Cell(CellRepr.Wall))
+                    continue
+
+                cells[-1].append(None)
+
+        return cells
+
+    def cells_to_str(self) -> list[str]:
+        """Parses current cells to str."""
+        rows = [[e.kind if e else " " for e in row] for row in self.cells]
+        rows = ["".join(row) for row in rows]
+        return rows
+
+    def collides(self, x: int, y: int) -> bool:
+        """Checks if the given coordinate collides with an object."""
+        return self.cells[y - self.y][x - self.x] is not None
 
 
 class BSP:
@@ -16,7 +74,8 @@ class BSP:
         left: None or another BSP if the space has been particioned.
         rng: Random number generator initializated with the given seed,
             used for world generation and reproducible results.
-        connected: Node's connections with each other.
+        connections: Node's connections with each other.
+        room: Leaf node's shrunk room.
     """
 
     def __init__(
@@ -41,12 +100,20 @@ class BSP:
         self.right: BSP | None = None
         self.left: BSP | None = None
 
-        self.connections: dict[BSP, set[BSP]] = {}  # Non-directed graph.
-
         if isinstance(rng, random.Random):
             self.rng = rng
         else:
             self.rng = random.Random(rng)
+
+        self.connections: dict[BSP, set[BSP]] = {}  # Non-directed graph.
+        self.room: Room | None = None
+
+    def init(self, min_width: int, min_height: int):
+        """Initializates a tree cutting, shrinking and connecting it."""
+        self.cut()
+        self.shrink(min_width, min_height)
+        self.add_rooms()
+        self.connect()
 
     @property
     def is_leaf(self) -> bool:
@@ -192,6 +259,18 @@ class BSP:
     def connect(self) -> None:
         """Naturally connects nodes."""
         self._connect()
+
+    def add_rooms(self) -> None:
+        """Adds rooms to every leaf node."""
+        if self.is_leaf:
+            self.value = Room(self.x, self.y, self.width, self.height)
+            return
+
+        if self.left:
+            self.left.add_rooms()
+
+        if self.right:
+            self.right.add_rooms()
 
     def _bsp_to_str(self, board: list[list[str]]) -> None:
         """Space representation for debugging purposes."""

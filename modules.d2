@@ -5,6 +5,7 @@ Game: {
   State
   Player
   World
+  Camera
   UI
 }
 
@@ -21,9 +22,12 @@ Game.State -> Game.Player: {
 Game.State -> Game.UI: {
   label: updates
 }
-Game.Player -> Game.Drawing
+Game.Player -> Game.Camera
 Game.UI -> Game.Drawing
-Game.World -> Game.Drawing
+Game.World -> Game.Camera
+Game.Camera -> Game.Drawing: {
+  label: renders
+}
 Game.Player -> Game.World: {
   label: Interacts
 }

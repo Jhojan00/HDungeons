@@ -1,0 +1,112 @@
+from operator import le
+from state import State
+from world import BSP
+
+
+class Camera:
+    """Handles rooms and entities rendering to strings."""
+
+    def __init__(self, state: State, width: int, height: int):
+        self.width = width
+        self.height = height
+        self.state = state
+
+        self._x = 0
+        self._y = 0
+
+    def _update_pos(self):
+        """Updates camera position to center the player."""
+        self._x = self.state.player[0] - self.width // 2
+        self._y = self.state.player[1] - self.height // 2
+
+    def create_viewport(self) -> list[str]:
+        """Creates a new viewport with the stored width and height."""
+        return [" " * self.width for _ in range(self.height)]
+
+    def render_room(self, viewport: list[str]):
+        """Renders the current room using the overlapping points."""
+        cells = self.state.current_room.cells_to_str()
+
+        rx1 = self.state.current_room.x
+        ry1 = self.state.current_room.y
+        rx2 = self.state.current_room.x + self.state.current_room.width
+        ry2 = self.state.current_room.y + self.state.current_room.height
+
+        x1 = self._x
+        y1 = self._y
+        x2 = self._x + self.width
+        y2 = self._y + self.height
+
+        # Overlapping points.
+        xl = max(x1, rx1)
+        xr = min(x2, rx2)
+        yb = max(y1, ry1)
+        yt = min(y2, ry2)
+
+        for y_pos in range(yb, yt):
+            lpadding = " " * (xl - x1)
+            content = cells[y_pos - ry1][xl - rx1 : xr - rx1]
+            rpadding = " " * (len(viewport[y_pos - y1]) - len(lpadding) - len(content))
+
+            viewport[y_pos - y1] = lpadding + content + rpadding
+
+    def render_player(self, viewport: list[str], player: str = "♙") -> None:
+        """Renders the given character as a player."""
+        x, y = self.state.player
+        x -= self._x
+        y -= self._y
+
+        viewport[y] = viewport[y][:x] + player + viewport[y][x + 1 :]
+
+    def render_decorations(self, viewport: list[str]) -> None:
+        """Adds simple decoration to the viewport"""
+        for i in range(len(viewport)):
+            viewport[i] = "║" + viewport[i][1:-2] + "║"
+            if i in (len(viewport) - 1, 0):
+                viewport[i] = len(viewport[i]) * "═"
+
+            if i == 0:
+                viewport[i] = "╔" + viewport[i][1:-1] + "╗"
+
+            elif i == len(viewport) - 1:
+                viewport[i] = "╚" + viewport[i][1:-1] + "╝"
+
+    def render(self) -> str:
+        self._update_pos()
+        viewport = self.create_viewport()
+        self.render_room(viewport)
+        self.render_player(viewport)
+        self.render_decorations(viewport)
+
+        return "\n".join(viewport)
+
+
+if __name__ == "__main__":
+    import blessed
+
+    term = blessed.Terminal()
+
+    world = BSP(0, 0, 1000, 500, 100, 50, 1)
+    world.init(world.min_width // 2, world.min_height // 2)
+
+    state = State(world, [10, 10])
+    camera = Camera(state, 120, 30)
+
+    with term.cbreak(), term.hidden_cursor():
+        print(term.home + term.clear)
+        while (k := term.inkey(1 / 20)) != "q":
+            print(term.clear)
+
+            print(camera.render())
+
+            if k.name == "KEY_UP":
+                state.player_move(y=-1)
+
+            if k.name == "KEY_DOWN":
+                state.player_move(y=1)
+
+            if k.name == "KEY_LEFT":
+                state.player_move(-1)
+
+            if k.name == "KEY_RIGHT":
+                state.player_move(1)
