@@ -1,6 +1,7 @@
 import random
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 
 def clamp(a: int, b: int, value: int) -> int:
@@ -8,13 +9,15 @@ def clamp(a: int, b: int, value: int) -> int:
     return min(max(a, value), b)
 
 
-class CellRepr(StrEnum):
+class CellKind(StrEnum):
     Wall = "█"
+    Portal = "❖"
 
 
 @dataclass(slots=True)
 class Cell:
-    kind: CellRepr
+    kind: CellKind
+    value: Any = None
 
 
 class Room:
@@ -25,13 +28,28 @@ class Room:
 
     """
 
-    def __init__(self, x: int, y: int, width: int, height: int):
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        connections: set["BSP"],
+    ):
         self.x = x
         self.y = y
         self.width = width
         self.height = height
+        self.connections = connections
 
         self.cells = self._build_cells()
+        self._add_connections()
+
+    def _add_connections(self) -> None:
+        i = 2
+        for node in self.connections:
+            self.cells[self.height - i][self.width - 2] = Cell(CellKind.Portal, node)
+            i += 2
 
     def _build_cells(self) -> list[list[Cell | None]]:
         """Initializates a grid of cells for the room."""
@@ -47,7 +65,7 @@ class Room:
             cells.append([])
             for pos_x in range(x1, x2):
                 if pos_y in (y1, y2 - 1) or pos_x in (x1, x2 - 1):
-                    cells[-1].append(Cell(CellRepr.Wall))
+                    cells[-1].append(Cell(CellKind.Wall))
                     continue
 
                 cells[-1].append(None)
@@ -60,9 +78,9 @@ class Room:
         rows = ["".join(row) for row in rows]
         return rows
 
-    def collides(self, x: int, y: int) -> bool:
+    def collides(self, x: int, y: int) -> Cell | None:
         """Checks if the given coordinate collides with an object."""
-        return self.cells[y - self.y][x - self.x] is not None
+        return self.cells[y - self.y][x - self.x]
 
 
 class BSP:
@@ -112,8 +130,8 @@ class BSP:
         """Initializates a tree cutting, shrinking and connecting it."""
         self.cut()
         self.shrink(min_width, min_height)
-        self.add_rooms()
         self.connect()
+        self.add_rooms()
 
     @property
     def is_leaf(self) -> bool:
@@ -263,7 +281,8 @@ class BSP:
     def add_rooms(self) -> None:
         """Adds rooms to every leaf node."""
         if self.is_leaf:
-            self.value = Room(self.x, self.y, self.width, self.height)
+            connections = self.connections.get(self, set())
+            self.value = Room(self.x, self.y, self.width, self.height, connections)
             return
 
         if self.left:
@@ -271,6 +290,15 @@ class BSP:
 
         if self.right:
             self.right.add_rooms()
+
+    def left_most(self) -> "BSP":
+        if self.left:
+            return self.left.left_most()
+
+        if self.right:
+            return self.right.left_most()
+
+        return self
 
     def _bsp_to_str(self, board: list[list[str]]) -> None:
         """Space representation for debugging purposes."""
@@ -340,6 +368,8 @@ if __name__ == "__main__":
 
             if connections:
                 world.connect()
+
+            world.add_rooms()
 
             print(world)
             time.sleep(1)

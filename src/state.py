@@ -1,13 +1,16 @@
-from world import BSP, Room, clamp
+from player import Player
+from world import BSP, CellKind, Room, clamp
 
 
 class State:
-    """Dummy class for game state."""
+    """Game state."""
 
-    def __init__(self, world: BSP, player: list[int]):
+    def __init__(self, world: BSP, player: Player):
         self.world = world
-        self._current_room = next(iter(world.connections))
-        self._player = list(self.clamp_into_room(*player))
+        self._current_room = world.left_most()
+        self._player = player
+
+        self._player.set_pos(*self.clamp_into_room(self._player.x, self._player.y))
 
     def clamp_into_room(self, x: int, y: int) -> tuple[int, int]:
         x = clamp(
@@ -27,14 +30,28 @@ class State:
     def current_room(self) -> Room:
         return self._current_room.value
 
+    def change_room(self, node: BSP):
+        self._current_room = node
+        player_x, player_y = self.clamp_into_room(10, 10)
+        self._player.set_pos(player_x, player_y)
+
     @property
-    def player(self) -> list[int]:
+    def player(self) -> Player:
         return self._player
 
     def player_move(self, x: int = 0, y: int = 0):
-        new_x, new_y = list(
-            self.clamp_into_room(self.player[0] + x, self.player[1] + y)
-        )
+        new_x, new_y = self.player.x + x, self.player.y + y
+        new_x, new_y = self.clamp_into_room(new_x, new_y)
 
-        if not self.current_room.collides(new_x, new_y):
-            self._player = [new_x, new_y]
+        collides = self.current_room.collides(new_x, new_y)
+
+        if collides is None:
+            self._player.set_pos(new_x, new_y)
+            return
+
+        match collides.kind:
+            case CellKind.Wall:
+                return
+            case CellKind.Portal:
+                self._player.set_pos(new_x, new_y)
+                self.change_room(collides.value)

@@ -1,4 +1,5 @@
-from operator import le
+import state
+from player import Player
 from state import State
 from world import BSP
 
@@ -16,8 +17,8 @@ class Camera:
 
     def _update_pos(self):
         """Updates camera position to center the player."""
-        self._x = self.state.player[0] - self.width // 2
-        self._y = self.state.player[1] - self.height // 2
+        self._x = self.state.player.x - self.width // 2
+        self._y = self.state.player.y - self.height // 2
 
     def create_viewport(self) -> list[str]:
         """Creates a new viewport with the stored width and height."""
@@ -50,13 +51,13 @@ class Camera:
 
             viewport[y_pos - y1] = lpadding + content + rpadding
 
-    def render_player(self, viewport: list[str], player: str = "♙") -> None:
-        """Renders the given character as a player."""
-        x, y = self.state.player
+    def render_player(self, viewport: list[str]) -> None:
+        """Renders the player."""
+        x, y = self.state.player.x, self.state.player.y
         x -= self._x
         y -= self._y
 
-        viewport[y] = viewport[y][:x] + player + viewport[y][x + 1 :]
+        viewport[y] = viewport[y][:x] + self.state.player.symbol + viewport[y][x + 1 :]
 
     def render_decorations(self, viewport: list[str]) -> None:
         """Adds simple decoration to the viewport"""
@@ -86,10 +87,10 @@ if __name__ == "__main__":
 
     term = blessed.Terminal()
 
-    world = BSP(0, 0, 1000, 500, 100, 50, 1)
+    world = BSP(0, 0, 1000, 500, 100, 50)
     world.init(world.min_width // 2, world.min_height // 2)
 
-    state = State(world, [10, 10])
+    state = State(world, Player(10, 10))
     camera = Camera(state, 120, 30)
 
     with term.cbreak(), term.hidden_cursor():
@@ -100,13 +101,13 @@ if __name__ == "__main__":
             print(camera.render())
 
             if k.name == "KEY_UP":
-                state.player_move(y=-1)
+                state.player_move(y=-3)
 
             if k.name == "KEY_DOWN":
-                state.player_move(y=1)
+                state.player_move(y=3)
 
             if k.name == "KEY_LEFT":
-                state.player_move(-1)
+                state.player_move(-3)
 
             if k.name == "KEY_RIGHT":
-                state.player_move(1)
+                state.player_move(3)
