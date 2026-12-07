@@ -1,7 +1,7 @@
 import state
 from player import Player
 from state import State
-from world import BSP
+from world import BSP, connections_to_world
 
 
 class Camera:
@@ -87,8 +87,10 @@ if __name__ == "__main__":
 
     term = blessed.Terminal()
 
-    world = BSP(0, 0, 1000, 500, 100, 50)
-    world.init(world.min_width // 2, world.min_height // 2)
+    rwg = BSP(0, 0, 1000, 500, 100, 50)
+    rwg.init(rwg.min_width // 2, rwg.min_height // 2)
+    conns = rwg.connect()
+    world = connections_to_world(conns)
 
     state = State(world, Player(10, 10))
     camera = Camera(state, 120, 30)
@@ -101,13 +103,13 @@ if __name__ == "__main__":
             print(camera.render())
 
             if k.name == "KEY_UP":
-                state.player_move(y=-3)
+                state.player_move(y=-1)
 
             if k.name == "KEY_DOWN":
-                state.player_move(y=3)
+                state.player_move(y=1)
 
             if k.name == "KEY_LEFT":
-                state.player_move(-3)
+                state.player_move(-1)
 
             if k.name == "KEY_RIGHT":
-                state.player_move(3)
+                state.player_move(1)

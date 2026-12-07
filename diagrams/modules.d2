@@ -5,6 +5,7 @@ Game: {
   State
   Player
   World
+  Generation
   Camera
   UI
 }
@@ -29,8 +30,11 @@ Game.Camera -> Game.Drawing: {
   label: renders
 }
 Game.Player -> Game.World: {
-  label: Interacts
+  label: interacts
 }
 Game.Drawing -> Terminal: {
   label: outputs
+}
+Game.Generation -> Game.World: {
+  label: creates
 }

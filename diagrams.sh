@@ -1,1 +1,1 @@
-d2 -t 300 ./modules.d2 ./modules.png
+d2 -t 300 diagrams/modules.d2 diagrams/modules.png

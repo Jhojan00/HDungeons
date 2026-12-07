@@ -197,10 +197,18 @@ class BSP:
 
         self._shrink(min_width, min_height)
 
-    def _add_edge(self, connections: dict["BSP", set["BSP"]], a: "BSP", b: "BSP"):
+    def _add_edge(
+        self,
+        connections: dict["BSP", set[tuple[bool, bool, "BSP"]]],
+        a: "BSP",
+        b: "BSP",
+    ):
         """Adds an connection between to vertices."""
-        connections.setdefault(a, set()).add(b)
-        connections.setdefault(b, set()).add(a)
+
+        facing_right: bool = True
+
+        connections.setdefault(a, set()).add((self.vertical_cut, facing_right, b))
+        connections.setdefault(b, set()).add((self.vertical_cut, not facing_right, a))
 
     def _get_gaps(self, nodes: list["BSP"], left: bool) -> dict["BSP", float]:
         """Returns the distance between a BSP child and the cut position."""
@@ -240,7 +248,9 @@ class BSP:
 
         return best if best[1] else None
 
-    def _connect(self, connections: dict["BSP", set["BSP"]]) -> list["BSP"]:
+    def _connect(
+        self, connections: dict["BSP", set[tuple[bool, bool, "BSP"]]]
+    ) -> list["BSP"]:
         """Creates connections between nodes at different levels."""
         if self.is_leaf:
             return [self]
@@ -265,8 +275,13 @@ class BSP:
 
         return left_candidates + right_candidates
 
-    def connect(self) -> dict["BSP", set["BSP"]]:
-        """Returns a new graph of connections."""
+    def connect(self) -> dict["BSP", set[tuple[bool, bool, "BSP"]]]:
+        """Creates a new graph of connections.
+
+        Returns:
+            A new graph where each vertex is a BSP and each edge is composed
+            of the cut direction, facing direction and the target vertex.
+        """
         connections = {}
         self._connect(connections)
         return connections
@@ -353,6 +368,7 @@ if __name__ == "__main__":
 
             if connections:
                 cons = world.connect()
+                cons = {k: {n[-1] for n in v} for k, v in cons.items()}
 
             print(world.to_str(cons))
             print(f"Seed: {seed}")
