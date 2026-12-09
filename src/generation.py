@@ -1,6 +1,10 @@
 import math
 import random
+from dataclasses import dataclass
+from enum import Enum
 from itertools import product
+
+Graph = dict["BSP", set[tuple["BSP", "Connection"]]]
 
 
 def clamp(a: int, b: int, value: int) -> int:
@@ -19,6 +23,39 @@ def overlaps(a1: int, a2: int, b1: int, b2: int) -> int:
 def distance(x1: int, y1: int, x2: int, y2: int) -> float:
     """Returns the distance between two points."""
     return math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2)
+
+
+class Direction(Enum):
+    UP = "up"
+    DOWN = "down"
+    LEFT = "left"
+    RIGHT = "right"
+
+    def reverse(con: "Direction"):
+        match con:
+            case Direction.UP:
+                return Direction.DOWN
+            case Direction.DOWN:
+                return Direction.UP
+            case Direction.LEFT:
+                return Direction.RIGHT
+            case Direction.RIGHT:
+                return Direction.LEFT
+
+
+@dataclass(frozen=True)
+class Connection:
+    """Connection representation between two BSPs
+
+    Attributes:
+       direction: Facing direction.
+       a: Absolute overlapping initial position.
+       b: Absolute overlapping end position.
+    """
+
+    direction: Direction
+    a: int
+    b: int
 
 
 class BSP:
@@ -63,10 +100,9 @@ class BSP:
         else:
             self.rng = random.Random(rng)
 
-    def init(self, min_width: int, min_height: int) -> None:
-        """Initializates a tree cutting and shrinking it."""
+    def init(self) -> None:
+        """Initializates a tree cutting it"""
         self.cut()
-        self.shrink(min_width, min_height)
 
     @property
     def is_leaf(self) -> bool:
@@ -160,102 +196,60 @@ class BSP:
         if self.left:
             self.left.cut()
 
-    def _shrink(self, min_width: int, min_height: int) -> None:
-        """Randomly shrinks the BSP between (min_width, min_height) and (width, height)."""
-
-        if min_width > self.width or min_height > self.height:
-            return
-
-        new_width = self.rng.randint(min_width, self.width)
-        new_height = self.rng.randint(min_height, self.height)
-
-        rest_w = self.width - new_width
-        rest_h = self.height - new_height
-
-        self.width = new_width
-        self.height = new_height
-
-        self.x += self.rng.randint(0, rest_w)
-        self.y += self.rng.randint(0, rest_h)
-
-    def shrink(self, min_width: int, min_height: int) -> None:
-        """Shrinks the node space, making it more natural.
-
-        Args:
-            min_width: minimum width after shrinking.
-            min_height: minimum height after shrinking.
-        """
-
-        if self.right:
-            self.right.shrink(min_width, min_height)
-
-        if self.left:
-            self.left.shrink(min_width, min_height)
-
-        if not self.is_leaf:
-            return
-
-        self._shrink(min_width, min_height)
-
     def _add_edge(
         self,
-        connections: dict["BSP", set[tuple[bool, bool, "BSP"]]],
-        a: "BSP",
-        b: "BSP",
+        connections: dict["BSP", set[tuple["BSP", Connection]]],
+        left: "BSP",
+        right: "BSP",
+        direction: Direction,
+        a: int,
+        b: int,
     ):
         """Adds an connection between to vertices."""
+        connections.setdefault(left, set()).add((right, Connection(direction, a, b)))
+        connections.setdefault(right, set()).add(
+            (left, Connection(Direction.reverse(direction), a, b))
+        )
 
-        facing_right: bool = True
-
-        connections.setdefault(a, set()).add((self.vertical_cut, facing_right, b))
-        connections.setdefault(b, set()).add((self.vertical_cut, not facing_right, a))
-
-    def _get_gaps(self, nodes: list["BSP"], left: bool) -> dict["BSP", float]:
-        """Returns the distance between a BSP child and the cut position."""
-        distances = {}
-        for n in nodes:
-            if self.vertical_cut:
-                a1 = n.x + n.width if left else n.x
-
-            else:
-                a1 = n.y + n.height if left else n.y
-
-            distances[n] = abs(a1 - self.cut_pos)
-
-        return distances
-
-    def _get_frontier(self, gaps: dict["BSP", float], k: int = 5) -> list["BSP"]:
-        """Returns the k closest childs to the cut position."""
-        ordered = sorted(gaps.items(), key=lambda e: e[1])
-        frontier = [n[0] for n in ordered]
-        return frontier[:k]
-
-    def _get_overlapping(
+    def _get_overlapping_pairs(
         self, left: list["BSP"], right: list["BSP"]
-    ) -> tuple[int, "BSP", "BSP"] | None:
-        """Returns the pair with the biggest overlapping."""
-
-        best = (0, None, None)
+    ) -> list[tuple["BSP", "BSP", Direction, int, int]]:
+        """Returns overlapping pairs between left and right."""
+        pairs = []
 
         for l, r in product(left, right):
             if self.vertical_cut:
-                dist = overlaps(l.y, l.y + l.height, r.y, r.y + r.height)
+                if (
+                    l.x + l.width == r.x
+                    and overlaps(l.y, l.y + l.height, r.y, r.y + r.height) > 0
+                ):
+                    direction = Direction.RIGHT
+                    a = max(l.y, r.y)
+                    b = min(l.y + l.height, r.y + r.height)
+
+                else:
+                    continue
+
             else:
-                dist = overlaps(l.x, l.x + l.width, r.x, r.x + r.width)
+                if (
+                    l.y + l.height == r.y
+                    and overlaps(l.x, l.x + l.width, r.x, r.x + r.width) > 0
+                ):
+                    direction = Direction.UP
+                    a = max(l.x, r.x)
+                    b = min(l.x + l.width, r.x + r.width)
 
-            if dist > best[0]:
-                best = (dist, l, r)
+                else:
+                    continue
 
-        return best if best[1] else None
+            pairs.append((l, r, direction, a, b))
 
-    def _connect(
-        self, connections: dict["BSP", set[tuple[bool, bool, "BSP"]]]
-    ) -> list["BSP"]:
+        return pairs
+
+    def _connect(self, connections: Graph) -> list["BSP"]:
         """Creates connections between nodes at different levels."""
         if self.is_leaf:
             return [self]
-        left_candidates = []
-        right_candidates = []
 
         if self.left:
             left_candidates = self.left._connect(connections)
@@ -263,19 +257,14 @@ class BSP:
         if self.right:
             right_candidates = self.right._connect(connections)
 
-        gaps_l = self._get_gaps(left_candidates, True)
-        gaps_r = self._get_gaps(right_candidates, False)
+        overlapping = self._get_overlapping_pairs(left_candidates, right_candidates)
 
-        front_l = self._get_frontier(gaps_l)
-        front_r = self._get_frontier(gaps_r)
-
-        best = self._get_overlapping(front_l, front_r)
-        if best:
-            self._add_edge(connections, best[1], best[2])
+        for l, r, dir, a, b in overlapping:
+            self._add_edge(connections, l, r, dir, a, b)
 
         return left_candidates + right_candidates
 
-    def connect(self) -> dict["BSP", set[tuple[bool, bool, "BSP"]]]:
+    def connect(self) -> Graph:
         """Creates a new graph of connections.
 
         Returns:
@@ -289,7 +278,7 @@ class BSP:
     def _edges_to_str(
         self,
         board: list[list[str]],
-        connections: dict["BSP", set["BSP"]],
+        connections: Graph,
         start_x: int,
         start_y: int,
     ):
@@ -298,22 +287,24 @@ class BSP:
         visited: set[tuple[BSP, BSP]] = set()
 
         for node, conns in connections.items():
-            for con in conns:
+            for target, con in conns:
                 if (node, con) in visited or (con, node) in visited:
                     continue
 
-                visited.add((node, con))
+                visited.add((node, target))
 
                 node_x = node.x + node.width // 2 - start_x
                 node_y = node.y + node.height // 2 - start_y
-                con_x = con.x + con.width // 2 - start_x
-                con_y = con.y + con.height // 2 - start_y
+                con_x = target.x + target.width // 2 - start_x
+                con_y = target.y + target.height // 2 - start_y
 
-                for pos_x in range(min(node_x, con_x), max(node_x, con_x) + 1):
-                    board[node_y][pos_x] = "*"
+                if con.direction in (Direction.LEFT, Direction.RIGHT):
+                    for pos_x in range(min(node_x, con_x), max(node_x, con_x) + 1):
+                        board[node_y][pos_x] = ">"
 
-                for pos_y in range(min(node_y, con_y), max(node_y, con_y) + 1):
-                    board[pos_y][con_x] = "*"
+                else:
+                    for pos_y in range(min(node_y, con_y), max(node_y, con_y) + 1):
+                        board[pos_y][node_x] = "^"
 
     def _bsp_to_str(self, board: list[list[str]], start_x: int, start_y: int) -> None:
         """Space representation for debugging purposes."""
@@ -334,7 +325,7 @@ class BSP:
                 board[start_row][w] = "#"
                 board[start_row + self.height - 1][w] = "#"
 
-    def to_str(self, connections: dict["BSP", set["BSP"]] | None = None):
+    def to_str(self, connections: Graph | None = None):
         board = [[" "] * self.width for _ in range(self.height)]
         self._bsp_to_str(board, self.x, self.y)
 
@@ -353,7 +344,7 @@ if __name__ == "__main__":
     import sys
 
     connections = False
-    cons = None
+    conns = None
 
     if len(sys.argv) > 1:
         connections = sys.argv[1] == "-c"
@@ -364,13 +355,11 @@ if __name__ == "__main__":
             rng = random.Random(seed)
             world = BSP(0, 0, 120, 30, 20, 10, rng)
             world.cut()
-            world.shrink(world.min_width // 2, world.min_height // 2)
 
             if connections:
-                cons = world.connect()
-                cons = {k: {n[-1] for n in v} for k, v in cons.items()}
+                conns = world.connect()
 
-            print(world.to_str(cons))
+            print(world.to_str(conns))
             print(f"Seed: {seed}")
 
             input()

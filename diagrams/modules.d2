@@ -1,11 +1,10 @@
 # Modules.
 Game: {
-  Drawing
+  Buffer
   Saver
   State
   Player
   World
-  Generation
   Camera
   UI
 }
@@ -16,25 +15,27 @@ Terminal
 Game.Saver -> Game.State: {
   label: loads
 }
-
 Game.State -> Game.Player: {
   label: sets
 }
 Game.State -> Game.UI: {
   label: updates
 }
-Game.Player -> Game.Camera
-Game.UI -> Game.Drawing
-Game.World -> Game.Camera
-Game.Camera -> Game.Drawing: {
+Game.Player -> Game.Camera: {
+  label: controls
+}
+Game.UI -> Game.Buffer: {
+  label: draws
+}
+Game.Camera -> Game.World: {
   label: renders
 }
+Game.Camera -> Game.Buffer: {
+  label: draws
+}
 Game.Player -> Game.World: {
-  label: interacts
+  label: Interacts
 }
-Game.Drawing -> Terminal: {
+Game.Buffer -> Terminal: {
   label: outputs
-}
-Game.Generation -> Game.World: {
-  label: creates
 }

@@ -7,10 +7,11 @@ from world import BSP, connections_to_world
 class Camera:
     """Handles rooms and entities rendering to strings."""
 
-    def __init__(self, state: State, width: int, height: int):
+    def __init__(self, state: State, width: int, height: int, player_symbol: str = "@"):
         self.width = width
         self.height = height
         self.state = state
+        self.player_symbol = player_symbol
 
         self._x = 0
         self._y = 0
@@ -57,7 +58,7 @@ class Camera:
         x -= self._x
         y -= self._y
 
-        viewport[y] = viewport[y][:x] + self.state.player.symbol + viewport[y][x + 1 :]
+        viewport[y] = viewport[y][:x] + self.player_symbol + viewport[y][x + 1 :]
 
     def render_decorations(self, viewport: list[str]) -> None:
         """Adds simple decoration to the viewport"""
@@ -87,8 +88,8 @@ if __name__ == "__main__":
 
     term = blessed.Terminal()
 
-    rwg = BSP(0, 0, 1000, 500, 100, 50)
-    rwg.init(rwg.min_width // 2, rwg.min_height // 2)
+    rwg = BSP(0, 0, 300, 100, 40, 20)
+    rwg.init()
     conns = rwg.connect()
     world = connections_to_world(conns)
 

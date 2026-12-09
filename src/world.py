@@ -2,24 +2,23 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from generation import BSP, clamp
+from generation import BSP, Connection, Direction, Graph
 
 
-def connections_to_world(
-    connections: dict[BSP, set[tuple[bool, bool, BSP]]], connection_max_size: int = 8
-) -> "World":
+def connections_to_world(connections: Graph, connection_max_size: int = 4) -> "World":
     """Transforms a connections graph to a World instance."""
     references: dict[BSP, Room] = {}
 
-    for node, conn in connections.items():
+    for node, cons in connections.items():
         if not references.get(node):
             references[node] = Room(node.x, node.y, node.width, node.height, set())
 
-        for vertical_cut, facing_right, cnode in conn:
+        for target, c in cons:
             room = references.setdefault(
-                cnode, Room(cnode.x, cnode.y, cnode.width, cnode.height, set())
+                target,
+                Room(target.x, target.y, target.width, target.height, set()),
             )
-            references[node].connections.add((vertical_cut, facing_right, room))
+            references[node].connections.add((room, c))
 
     rooms = []
     for room in references.values():
@@ -37,30 +36,47 @@ class World:
     """
 
     def __init__(self, rooms: list["Room"]):
-        self.rooms = rooms
-        self._drop_without_connections()
+        self._drop_without_connections(rooms)
+        if not rooms:
+            raise ValueError("Rooms' list must have at least one room.")
 
+        self.rooms = rooms
         self.current_room = self._spawn()
 
-    def _drop_without_connections(self) -> None:
-        for i in range(len(self.rooms)):
-            if not self.rooms[i].connections:
-                del self.rooms[i]
+    def _drop_without_connections(self, rooms: list["Room"]) -> None:
+        """Drops any room that does not have at least one connection."""
+        for i in range(len(rooms)):
+            if not rooms[i].connections:
+                del rooms[i]
 
     def _spawn(self) -> "Room":
-        return self.rooms[0]  # Dummy spawn.
+        """Chooses the closest room to (0, 0)."""
+        best = self.rooms[0]
 
-    def render(self) -> list[str]:
-        return self.current_room.cells_to_str()
+        for room in self.rooms:
+            if room.x < best.x and room.y < best.y:
+                best = room
+
+        return best
+
+
+def render(self) -> list[str]:
+    """Renders the current room."""
+    return self.current_room.cells_to_str()
 
 
 class CellKind(StrEnum):
+    """Cell representation for non-empty cells."""
+
     Wall = "█"
-    Portal = "⸬"
+    Portal = ":"
+    DimensionalPortal = ">"
 
 
 @dataclass(slots=True)
 class Cell:
+    """Represents a non-empty cell in a room."""
+
     kind: CellKind
     value: Any = None
 
@@ -78,7 +94,7 @@ class Room:
         y: int,
         width: int,
         height: int,
-        connections: set[tuple[bool, bool, "Room"]],
+        connections: set[tuple["Room", Connection]],
     ):
         self.x = x
         self.y = y
@@ -87,6 +103,11 @@ class Room:
         self.connections = connections
 
         self.cells = self._build_cells()
+
+    @property
+    def center(self) -> tuple[int, int]:
+        """Rooms absolute center position."""
+        return (self.x + self.width // 2, self.y + self.height // 2)
 
     def _build_cells(self) -> list[list[Cell | None]]:
         """Initializates a grid of cells for the room."""
@@ -109,44 +130,43 @@ class Room:
 
         return cells
 
-    def init_connections(self, max_size: int = 8) -> None:
+    def init_connections(self, max_size: int) -> None:
         """Initializates connections between rooms using overlapping walls."""
-        for vertical_cut, facing_right, other in self.connections:
-            if vertical_cut:
-                a1 = max(self.y, other.y)
-                a2 = min(self.y + self.height, other.y + other.height)
+        for target, conn in self.connections:
+            if conn.direction in (Direction.UP, Direction.DOWN):
+                new_a = conn.a - self.x
+                new_b = conn.b - self.x
 
-                a1 -= self.y
-                a2 -= self.y
+                distance = new_b - new_a
 
-                a1 = clamp(self.y + 1, self.y + self.width - 1, a1)
-                a2 = clamp(self.y + 1, self.y + self.width - 1, a2)
+                if distance > max_size:
+                    rest = distance - max_size
+                    mid = rest // 2
 
-                idx = -1 if facing_right else 0
+                    new_a += mid
+                    new_b -= rest - mid
 
-                if a2 - a1 > max_size:
-                    a2 = a1 + max_size
+                idx = 0 if conn.direction == Direction.UP else -1
+                cell = self.cells[idx]
 
-                for row in self.cells[a1:a2]:
-                    row[idx] = Cell(CellKind.Portal, other)
+                for i in range(new_a, new_b):
+                    cell[i] = Cell(CellKind.Portal, target)
 
             else:
-                a1 = max(self.x, other.x)
-                a2 = min(self.x + self.width, other.x + other.width)
+                new_a = conn.a - self.y
+                new_b = conn.b - self.y
 
-                a1 -= self.x
-                a2 -= self.x
+                distance = new_b - new_a
 
-                a1 = clamp(self.x + 1, self.x + self.height - 1, a1)
-                a2 = clamp(self.x + 1, self.x + self.height - 1, a2)
+                if distance > max_size:
+                    rest = distance - max_size
+                    new_a += rest // 2
+                    new_b -= rest // 2
 
-                idx = 0 if facing_right else -1
+                idx = 0 if conn.direction == Direction.RIGHT else -1
 
-                if a2 - a1 > max_size:
-                    a2 = a1 + max_size
-
-                for i in range(a1, a2):
-                    self.cells[idx][i] = Cell(CellKind.Portal, other)
+                for cell in self.cells[new_a:new_b]:
+                    cell[idx] = Cell(CellKind.Portal, target)
 
     def cells_to_str(self) -> list[str]:
         """Parses current cells to str."""

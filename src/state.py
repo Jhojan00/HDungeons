@@ -10,21 +10,19 @@ class State:
         self.world = world
         self._player = player
 
-        self._player.set_pos(
-            self.current_room.x + 10, self.current_room.y + 10
-        )  # Dummy position.
+        self._player.set_pos(*self.current_room.center)
 
     @property
     def current_room(self) -> Room:
         return self.world.current_room
 
     def change_room(self, room: Room):
+        """Change the current room to another, locating it in a logical position."""
         self.world.current_room = room
-        self.player.set_pos(
-            self.current_room.x + 10, self.current_room.y + 10
-        )  # Dummy position.
+        self._player.set_pos(*self.current_room.center)
 
     def clamp_into_room(self, x: int, y: int) -> tuple[int, int]:
+        """Clamps some (x, y) position inside the current room."""
         x = clamp(
             self.current_room.x,
             self.current_room.x + self.current_room.width,
