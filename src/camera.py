@@ -1,4 +1,5 @@
 import state
+from buffer import build_buffer, project_buffers
 from player import Player
 from state import State
 from world import BSP, connections_to_world
@@ -21,36 +22,23 @@ class Camera:
         self._x = self.state.player.x - self.width // 2
         self._y = self.state.player.y - self.height // 2
 
-    def create_viewport(self) -> list[str]:
-        """Creates a new viewport with the stored width and height."""
-        return [" " * self.width for _ in range(self.height)]
-
     def render_room(self, viewport: list[str]):
         """Renders the current room using the overlapping points."""
-        cells = self.state.current_room.cells_to_str()
+        room = self.state.current_room
+        cells = room.cells_to_str()
 
-        rx1 = self.state.current_room.x
-        ry1 = self.state.current_room.y
-        rx2 = self.state.current_room.x + self.state.current_room.width
-        ry2 = self.state.current_room.y + self.state.current_room.height
-
-        x1 = self._x
-        y1 = self._y
-        x2 = self._x + self.width
-        y2 = self._y + self.height
-
-        # Overlapping points.
-        xl = max(x1, rx1)
-        xr = min(x2, rx2)
-        yb = max(y1, ry1)
-        yt = min(y2, ry2)
-
-        for y_pos in range(yb, yt):
-            lpadding = " " * (xl - x1)
-            content = cells[y_pos - ry1][xl - rx1 : xr - rx1]
-            rpadding = " " * (len(viewport[y_pos - y1]) - len(lpadding) - len(content))
-
-            viewport[y_pos - y1] = lpadding + content + rpadding
+        project_buffers(
+            viewport,
+            self._x,
+            self._y,
+            self.width,
+            self.height,
+            cells,
+            room.x,
+            room.y,
+            room.width,
+            room.height,
+        )
 
     def render_player(self, viewport: list[str]) -> None:
         """Renders the player."""
@@ -73,14 +61,14 @@ class Camera:
             elif i == len(viewport) - 1:
                 viewport[i] = "╚" + viewport[i][1:-1] + "╝"
 
-    def render(self) -> str:
+    def render(self) -> list[str]:
         self._update_pos()
-        viewport = self.create_viewport()
+        viewport = build_buffer(self.width, self.height)
         self.render_room(viewport)
         self.render_player(viewport)
         self.render_decorations(viewport)
 
-        return "\n".join(viewport)
+        return viewport
 
 
 if __name__ == "__main__":
@@ -101,7 +89,7 @@ if __name__ == "__main__":
         while (k := term.inkey(1 / 20)) != "q":
             print(term.clear)
 
-            print(camera.render())
+            print("\n".join(camera.render()))
 
             if k.name == "KEY_UP":
                 state.player_move(y=-1)

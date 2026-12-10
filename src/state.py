@@ -56,3 +56,6 @@ class State:
             case CellKind.Portal:
                 self._player.set_pos(new_x, new_y)
                 self.change_room(collides.value)
+
+    def set_player_name(self, name: str):
+        self.player.name = name[:10]
