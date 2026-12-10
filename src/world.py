@@ -1,22 +1,27 @@
+import random
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from generation import BSP, Connection, Direction, Graph
+from generation import BSP, Connection, Direction, Graph, clamp
 
 
-def connections_to_world(connections: Graph, connection_max_size: int = 4) -> "World":
+def connections_to_world(
+    connections: Graph,
+    rng: random.Random,
+    connection_max_size: int = 4,
+) -> "World":
     """Transforms a connections graph to a World instance."""
     references: dict[BSP, Room] = {}
 
     for node, cons in connections.items():
         if not references.get(node):
-            references[node] = Room(node.x, node.y, node.width, node.height, set())
+            references[node] = Room(node.x, node.y, node.width, node.height, set(), rng)
 
         for target, c in cons:
             room = references.setdefault(
                 target,
-                Room(target.x, target.y, target.width, target.height, set()),
+                Room(target.x, target.y, target.width, target.height, set(), rng),
             )
             references[node].connections.add((room, c))
 
@@ -25,7 +30,21 @@ def connections_to_world(connections: Graph, connection_max_size: int = 4) -> "W
         room.init_connections(connection_max_size)
         rooms.append(room)
 
-    return World(rooms)
+    return World(rooms, rng)
+
+
+def create_new_world(
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    min_width: int,
+    min_height: int,
+    rng: random.Random,
+) -> "World":
+    bsp = BSP(x, y, width, height, min_width, min_height, rng)
+    bsp.init()
+    return connections_to_world(bsp.connect(), rng)
 
 
 class World:
@@ -35,13 +54,16 @@ class World:
         current_room: Room being rendered.
     """
 
-    def __init__(self, rooms: list["Room"]):
+    def __init__(self, rooms: list["Room"], rng: random.Random):
         self._drop_without_connections(rooms)
         if not rooms:
             raise ValueError("Rooms' list must have at least one room.")
 
         self.rooms = rooms
         self.current_room = self._spawn()
+        self.rng = rng
+
+        self._dimensional_portal()
 
     def _drop_without_connections(self, rooms: list["Room"]) -> None:
         """Drops any room that does not have at least one connection."""
@@ -50,7 +72,7 @@ class World:
                 del rooms[i]
 
     def _spawn(self) -> "Room":
-        """Chooses the closest room to (0, 0)."""
+        """Chooses the closest room to (0, 0) as the spawn point."""
         best = self.rooms[0]
 
         for room in self.rooms:
@@ -58,6 +80,13 @@ class World:
                 best = room
 
         return best
+
+    def _dimensional_portal(self) -> None:
+        """Creates a dimensional portal into a random room."""
+        idx = self.rooms.index(self.current_room)
+        self.rng.choice(
+            self.rooms[:idx] + self.rooms[idx + 1 :]
+        ).add_dimensional_portal()
 
 
 def render(self) -> list[str]:
@@ -70,7 +99,7 @@ class CellKind(StrEnum):
 
     Wall = "█"
     Portal = ":"
-    DimensionalPortal = ">"
+    DimensionalPortal = "&"
 
 
 @dataclass(slots=True)
@@ -95,12 +124,14 @@ class Room:
         width: int,
         height: int,
         connections: set[tuple["Room", Connection]],
+        rng: random.Random,
     ):
         self.x = x
         self.y = y
         self.width = width
         self.height = height
         self.connections = connections
+        self.rng = rng
 
         self.cells = self._build_cells()
 
@@ -167,6 +198,16 @@ class Room:
 
                 for cell in self.cells[new_a:new_b]:
                     cell[idx] = Cell(CellKind.Portal, target)
+
+    def add_dimensional_portal(self) -> None:
+        x, y = self.center
+        x -= self.x
+        y -= self.y
+
+        y = clamp(1, self.height - 1, y + self.rng.randint(-3, 3))
+        x = clamp(1, self.width - 1, x + self.rng.randint(-3, 3))
+
+        self.cells[y][x] = Cell(CellKind.DimensionalPortal)
 
     def cells_to_str(self) -> list[str]:
         """Parses current cells to str."""

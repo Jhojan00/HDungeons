@@ -32,9 +32,11 @@ class UI:
         player = self.state.player
 
         write_into_buffer("=== Stats ===", hud_buffer)
-        write_into_buffer(f"Souls: {player.souls}", hud_buffer, 1)
-        write_into_buffer(f"Name: {player.name}", hud_buffer, 2)
-        write_into_buffer(f"Sanity: {player.sanity}", hud_buffer, 3)
+        write_into_buffer(f"Name: {player.name}", hud_buffer, 1)
+        write_into_buffer(f"Souls: {player.souls}", hud_buffer, 2)
+        write_into_buffer(f"Sanity: -{player.sanity}", hud_buffer, 3)
+        write_into_buffer(f"Seed: {self.state.seed}", hud_buffer, 4)
+        write_into_buffer(f"Depth: {self.state.depth}", hud_buffer, 5)
 
         write_into_buffer("=== Controls ===", hud_buffer, 8)
         write_into_buffer("(q) Exit", hud_buffer, 9)

@@ -1,14 +1,51 @@
+import random
+import secrets
+
 from generation import clamp
 from player import Player
-from world import CellKind, Room, World
+from world import CellKind, Room, create_new_world
 
 
 class State:
     """Central Game state."""
 
-    def __init__(self, world: World, player: Player):
-        self.world = world
+    def __init__(
+        self,
+        player: Player,
+        world_width: int,
+        world_height: int,
+        world_min_width: int,
+        world_min_height: int,
+        seed: int | None = None,
+    ):
+        if seed is None:
+            seed = secrets.randbits(32)
+
+        self.seed = seed
+
+        self.world_width = world_width
+        self.world_height = world_height
+        self.world_min_width = world_min_width
+        self.world_min_height = world_min_height
+
         self._player = player
+
+        self.depth = 1
+
+    def init(self):
+        """Initializates the global state; mandatory for world generation."""
+
+        self.rng = random.Random(self.seed)
+
+        self.world = create_new_world(
+            0,
+            0,
+            self.world_width,
+            self.world_height,
+            self.world_min_width,
+            self.world_min_height,
+            self.rng,
+        )
 
         self._player.set_pos(*self.current_room.center)
 
@@ -19,6 +56,19 @@ class State:
     def change_room(self, room: Room):
         """Change the current room to another, locating it in a logical position."""
         self.world.current_room = room
+        self._player.set_pos(*self.current_room.center)
+
+    def change_world(self) -> None:
+        self.world = create_new_world(
+            0,
+            0,
+            self.world_width + self.player.sanity,
+            self.world_height + self.player.sanity // 2,
+            self.world_min_width + self.player.sanity // 8,
+            self.world_min_height + self.player.sanity // 10,
+            self.rng,
+        )
+
         self._player.set_pos(*self.current_room.center)
 
     def clamp_into_room(self, x: int, y: int) -> tuple[int, int]:
@@ -56,6 +106,11 @@ class State:
             case CellKind.Portal:
                 self._player.set_pos(new_x, new_y)
                 self.change_room(collides.value)
+
+            case CellKind.DimensionalPortal:
+                self.player.sanity += self.rng.randint(0, 20)
+                self.depth += 1
+                self.change_world()
 
     def set_player_name(self, name: str):
         self.player.name = name[:10]

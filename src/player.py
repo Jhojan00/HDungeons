@@ -7,7 +7,7 @@ class Player:
         self.name = name
 
         self.souls = 0
-        self.sanity = -1
+        self.sanity = 1
 
     def set_pos(self, x: int, y: int):
         self.x = x

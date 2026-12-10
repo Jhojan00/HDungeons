@@ -1,16 +1,14 @@
 import blessed
 
 from camera import Camera
-from generation import BSP
 from player import Player
 from state import State
 from ui import UI
-from world import connections_to_world
 
 # === BSP Parameters ===
 SEED = 1
-BSP_WIDTH = 1000
-BSP_HEIGHT = 300
+BSP_WIDTH = 400
+BSP_HEIGHT = 100
 BSP_MIN_WIDTH = 50
 BSP_MIN_HEIGHT = 20
 
@@ -47,14 +45,12 @@ def force_resolution(term: blessed.Terminal) -> None:
 def main() -> None:
     """Game loop."""
 
-    bsp = BSP(0, 0, BSP_WIDTH, BSP_HEIGHT, BSP_MIN_WIDTH, BSP_MIN_HEIGHT, SEED)
-    bsp.init()
-
     player = Player()
-    world = connections_to_world(bsp.connect())
-    state = State(world, player)
+    state = State(player, BSP_WIDTH, BSP_HEIGHT, BSP_MIN_WIDTH, BSP_MIN_HEIGHT)
     camera = Camera(state, round(SCREEN_WIDTH * 0.8), round(SCREEN_HEIGHT * 0.8))
     ui = UI(state, camera, SCREEN_WIDTH - 5, SCREEN_HEIGHT - 5)
+
+    state.init()
 
     term = blessed.Terminal()
     term.set_window_title("HDungeons")

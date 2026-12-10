@@ -1,5 +1,6 @@
 import math
 import random
+import secrets
 from dataclasses import dataclass
 from enum import Enum
 from itertools import product
@@ -351,7 +352,7 @@ if __name__ == "__main__":
 
     try:
         while True:
-            seed = random.randint(0, 100000)
+            seed = secrets.randbits(32)
             rng = random.Random(seed)
             world = BSP(0, 0, 120, 30, 20, 10, rng)
             world.cut()
