@@ -1,3 +1,7 @@
+import time
+
+from blessed import Terminal
+
 from buffer import build_buffer, project_buffers, write_into_buffer
 from camera import Camera
 from state import State
@@ -12,7 +16,11 @@ class UI:
     """
 
     def __init__(
-        self, state: State, camera: Camera, screen_width: int, screen_height: int
+        self,
+        state: State,
+        camera: Camera,
+        screen_width: int,
+        screen_height: int,
     ):
         if camera.width > screen_width or camera.height > screen_height:
             raise ValueError("Camera cannot be bigger than the screen.")
@@ -25,25 +33,33 @@ class UI:
         self.buffer = build_buffer(self.screen_width, self.screen_height)
 
     def hud(self) -> list[str]:
+        """Renders the HUD information."""
         hud_buffer = build_buffer(
             self.screen_width - self.camera.width, self.screen_height
         )
 
         player = self.state.player
 
-        write_into_buffer("=== Stats ===", hud_buffer)
-        write_into_buffer(f"Name: {player.name}", hud_buffer, 1)
-        write_into_buffer(f"Souls: {player.souls}", hud_buffer, 2)
-        write_into_buffer(f"Sanity: -{player.sanity}", hud_buffer, 3)
-        write_into_buffer(f"Seed: {self.state.seed}", hud_buffer, 4)
-        write_into_buffer(f"Depth: {self.state.depth}", hud_buffer, 5)
+        info = f"""=== Stats ===
+Name: {player.name}
+Souls: {player.souls}
+Sanity: -{player.sanity}
+Seed: {self.state.seed}
+Depth: {self.state.depth}
 
-        write_into_buffer("=== Controls ===", hud_buffer, 8)
-        write_into_buffer("(q) Exit", hud_buffer, 9)
-        write_into_buffer("(w) Move up", hud_buffer, 10)
-        write_into_buffer("(a) Move left", hud_buffer, 11)
-        write_into_buffer("(s) Move down", hud_buffer, 12)
-        write_into_buffer("(d) Move right", hud_buffer, 13)
+=== Controls ===
+(q) Exit
+(w) Move up
+(a) Move left
+(s) Move down
+(d) Move right
+
+=== Items ===
+(o) Souls
+(%) Your soul
+"""
+        for i, line in enumerate(info.split("\n")):
+            write_into_buffer(line, hud_buffer, i)
 
         return hud_buffer
 
@@ -81,3 +97,51 @@ class UI:
         self.buffer = build_buffer(self.screen_width, self.screen_height)
 
         return result
+
+    def print_centered(self, term: Terminal, buffer: list[str]):
+        """Prints a text in the middle of the screen."""
+        height = len(buffer) // 2
+        height = term.height // 2 - height
+
+        if height <= 0:
+            height = term.height // 2
+
+        with term.location(y=height):
+            centered = [term.center(line) for line in buffer]
+            print("".join(centered), flush=True)
+
+    def print_scene(self, term: Terminal, buffer: list[str], duration: float = 0.1):
+        """Prints an animated text scene."""
+        printed = []
+        print(term.home + term.clear)
+
+        for line in buffer:
+            printed.append("")
+            for c in line:
+                printed[-1] += c
+                self.print_centered(term, printed)
+                time.sleep(duration)
+
+        time.sleep(duration * 2)
+
+    def force_resolution(self, term: Terminal, padding: int = 5) -> None:
+        """Forces the terminal to be bigger thant the ui."""
+        last_size = (-1, -1)
+        while (
+            term.width < self.screen_width + padding
+            or term.height < self.screen_height + padding
+        ):
+            size = (term.width, term.height)
+
+            if size != last_size:
+                last_size = size
+
+                print(term.clear)
+                buffer = [
+                    "Terminal size too small:",
+                    f"Width: {term.width} Height: {term.height}",
+                    "",
+                    "Terminal size required:",
+                    f"Width: {self.screen_width} Height: {self.screen_height}",
+                ]
+                self.print_centered(term, buffer)

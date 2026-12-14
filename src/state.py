@@ -1,5 +1,6 @@
 import random
 import secrets
+from collections.abc import Callable
 
 from generation import clamp
 from player import Player
@@ -16,7 +17,11 @@ class State:
         world_height: int,
         world_min_width: int,
         world_min_height: int,
+        soul_prob: float = 0.003,
+        your_soul_prob: float = 0.1,
         seed: int | None = None,
+        on_change_world: Callable | None = None,
+        on_sould_found: Callable | None = None,
     ):
         if seed is None:
             seed = secrets.randbits(32)
@@ -27,6 +32,10 @@ class State:
         self.world_height = world_height
         self.world_min_width = world_min_width
         self.world_min_height = world_min_height
+        self.soul_prob = soul_prob
+        self.your_soul_prob = your_soul_prob
+        self.on_change_world = on_change_world
+        self.on_sould_found = on_sould_found
 
         self._player = player
 
@@ -34,7 +43,6 @@ class State:
 
     def init(self):
         """Initializates the global state; mandatory for world generation."""
-
         self.rng = random.Random(self.seed)
 
         self.world = create_new_world(
@@ -45,6 +53,8 @@ class State:
             self.world_min_width,
             self.world_min_height,
             self.rng,
+            self.soul_prob,
+            self.your_soul_prob,
         )
 
         self._player.set_pos(*self.current_room.center)
@@ -67,6 +77,8 @@ class State:
             self.world_min_width + self.player.sanity // 8,
             self.world_min_height + self.player.sanity // 10,
             self.rng,
+            self.soul_prob,
+            self.your_soul_prob,
         )
 
         self._player.set_pos(*self.current_room.center)
@@ -110,7 +122,19 @@ class State:
             case CellKind.DimensionalPortal:
                 self.player.sanity += self.rng.randint(0, 20)
                 self.depth += 1
+
+                if self.on_change_world:
+                    self.on_change_world()
+
                 self.change_world()
 
-    def set_player_name(self, name: str):
-        self.player.name = name[:10]
+            case CellKind.Soul:
+                self.player.souls += 1
+                collides.value[0][collides.value[1]] = None
+                self._player.set_pos(new_x, new_y)
+
+            case CellKind.YourSoul:
+                collides.value[0][collides.value[1]] = None
+                if self.on_sould_found:
+                    self.on_sould_found()
+                self._player.set_pos(new_x, new_y)

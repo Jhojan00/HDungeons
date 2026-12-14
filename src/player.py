@@ -1,7 +1,7 @@
 class Player:
     """Player properties."""
 
-    def __init__(self, x: int = 0, y: int = 0, name: str = "Hanred"):
+    def __init__(self, x: int = 0, y: int = 0, name: str = "#&2!@3"):
         self.x = x
         self.y = y
         self.name = name

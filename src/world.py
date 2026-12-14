@@ -10,18 +10,30 @@ def connections_to_world(
     connections: Graph,
     rng: random.Random,
     connection_max_size: int = 4,
+    soul_prob: float = 0.003,
+    your_soul_prob: float = 0.1,
 ) -> "World":
     """Transforms a connections graph to a World instance."""
     references: dict[BSP, Room] = {}
 
     for node, cons in connections.items():
         if not references.get(node):
-            references[node] = Room(node.x, node.y, node.width, node.height, set(), rng)
+            references[node] = Room(
+                node.x, node.y, node.width, node.height, set(), rng, soul_prob
+            )
 
         for target, c in cons:
             room = references.setdefault(
                 target,
-                Room(target.x, target.y, target.width, target.height, set(), rng),
+                Room(
+                    target.x,
+                    target.y,
+                    target.width,
+                    target.height,
+                    set(),
+                    rng,
+                    soul_prob,
+                ),
             )
             references[node].connections.add((room, c))
 
@@ -30,7 +42,7 @@ def connections_to_world(
         room.init_connections(connection_max_size)
         rooms.append(room)
 
-    return World(rooms, rng)
+    return World(rooms, rng, your_soul_prob)
 
 
 def create_new_world(
@@ -41,10 +53,14 @@ def create_new_world(
     min_width: int,
     min_height: int,
     rng: random.Random,
+    soul_prob: float,
+    your_soul_prob: float,
 ) -> "World":
     bsp = BSP(x, y, width, height, min_width, min_height, rng)
     bsp.init()
-    return connections_to_world(bsp.connect(), rng)
+    return connections_to_world(
+        bsp.connect(), rng, soul_prob=soul_prob, your_soul_prob=your_soul_prob
+    )
 
 
 class World:
@@ -54,7 +70,9 @@ class World:
         current_room: Room being rendered.
     """
 
-    def __init__(self, rooms: list["Room"], rng: random.Random):
+    def __init__(
+        self, rooms: list["Room"], rng: random.Random, your_soul_prob: float = 0.1
+    ):
         self._drop_without_connections(rooms)
         if not rooms:
             raise ValueError("Rooms' list must have at least one room.")
@@ -64,6 +82,9 @@ class World:
         self.rng = rng
 
         self._dimensional_portal()
+
+        if self.rng.random() <= your_soul_prob:
+            self._spawn_your_soul()
 
     def _drop_without_connections(self, rooms: list["Room"]) -> None:
         """Drops any room that does not have at least one connection."""
@@ -88,6 +109,11 @@ class World:
             self.rooms[:idx] + self.rooms[idx + 1 :]
         ).add_dimensional_portal()
 
+    def _spawn_your_soul(self) -> None:
+        """Spawns player's soul in a random room."""
+        idx = self.rooms.index(self.current_room)
+        self.rng.choice(self.rooms[:idx] + self.rooms[idx + 1 :]).add_your_soul()
+
 
 def render(self) -> list[str]:
     """Renders the current room."""
@@ -100,6 +126,8 @@ class CellKind(StrEnum):
     Wall = "█"
     Portal = ":"
     DimensionalPortal = "&"
+    Soul = "o"
+    YourSoul = "%"
 
 
 @dataclass(slots=True)
@@ -125,6 +153,7 @@ class Room:
         height: int,
         connections: set[tuple["Room", Connection]],
         rng: random.Random,
+        soul_prob: float = 0.003,
     ):
         self.x = x
         self.y = y
@@ -132,6 +161,7 @@ class Room:
         self.height = height
         self.connections = connections
         self.rng = rng
+        self.soul_prob = soul_prob
 
         self.cells = self._build_cells()
 
@@ -153,11 +183,20 @@ class Room:
         for pos_y in range(y1, y2):
             cells.append([])
             for pos_x in range(x1, x2):
+                target = cells[-1]
+
                 if pos_y in (y1, y2 - 1) or pos_x in (x1, x2 - 1):
-                    cells[-1].append(Cell(CellKind.Wall))
+                    target.append(Cell(CellKind.Wall))
                     continue
 
-                cells[-1].append(None)
+                p = self.rng.random()
+
+                if p <= self.soul_prob:
+                    target.append(
+                        Cell(CellKind.Soul, (target, len(target))),
+                    )
+                else:
+                    target.append(None)
 
         return cells
 
@@ -208,6 +247,16 @@ class Room:
         x = clamp(1, self.width - 1, x + self.rng.randint(-3, 3))
 
         self.cells[y][x] = Cell(CellKind.DimensionalPortal)
+
+    def add_your_soul(self) -> None:
+        x, y = self.center
+        x -= self.x
+        y -= self.y
+
+        y = clamp(1, self.height - 1, y + self.rng.randint(-3, 3))
+        x = clamp(1, self.width - 1, x + self.rng.randint(-3, 3))
+
+        self.cells[y][x] = Cell(CellKind.YourSoul, (self.cells[y], x))
 
     def cells_to_str(self) -> list[str]:
         """Parses current cells to str."""
