@@ -1,8 +1,5 @@
-import state
-from buffer import build_buffer, project_buffers
-from player import Player
-from state import State
-from world import BSP, connections_to_world
+from src.buffer import build_buffer, project_buffers
+from src.state import State
 
 
 class Camera:
@@ -69,36 +66,3 @@ class Camera:
         self.render_decorations(viewport)
 
         return viewport
-
-
-if __name__ == "__main__":
-    import blessed
-
-    term = blessed.Terminal()
-
-    rwg = BSP(0, 0, 300, 100, 40, 20)
-    rwg.init()
-    conns = rwg.connect()
-    world = connections_to_world(conns)
-
-    state = State(world, Player(10, 10))
-    camera = Camera(state, 120, 30)
-
-    with term.cbreak(), term.hidden_cursor():
-        print(term.home + term.clear)
-        while (k := term.inkey(1 / 20)) != "q":
-            print(term.clear)
-
-            print("\n".join(camera.render()))
-
-            if k.name == "KEY_UP":
-                state.player_move(y=-1)
-
-            if k.name == "KEY_DOWN":
-                state.player_move(y=1)
-
-            if k.name == "KEY_LEFT":
-                state.player_move(-1)
-
-            if k.name == "KEY_RIGHT":
-                state.player_move(1)

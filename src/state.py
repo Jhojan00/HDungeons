@@ -2,9 +2,9 @@ import random
 import secrets
 from collections.abc import Callable
 
-from generation import clamp
-from player import Player
-from world import CellKind, Room, create_new_world
+from src.generation import clamp
+from src.player import Player
+from src.world import CellKind, Room, create_new_world
 
 
 class State:

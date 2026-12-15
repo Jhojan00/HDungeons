@@ -10,11 +10,20 @@ Graph = dict["BSP", set[tuple["BSP", "Connection"]]]
 
 def clamp(a: int, b: int, value: int) -> int:
     """Clamps a value between `a` and `b`."""
+    if a > b:
+        raise ValueError("Lower bound cannot be bigger than the upper bound.")
+
     return min(max(a, value), b)
 
 
 def overlaps(a1: int, a2: int, b1: int, b2: int) -> int:
     """Returns the overlapping distance of two lines."""
+
+    if a1 > a2 or b1 > b2:
+        raise ValueError(
+            "Lower points (a1, b1) cannot be bigger than upper points (a2, b2)."
+        )
+
     left = max(a1, b1)
     right = min(a2, b2)
 
@@ -82,6 +91,17 @@ class BSP:
         min_height: int = 10,
         rng: int | random.Random | None = None,
     ):
+
+        if min_width > width or min_height > height:
+            raise ValueError(
+                "(min_width, min_height) cannot be greater than (width, height)"
+            )
+
+        if min_width <= 0 or min_height <= 0:
+            raise ValueError(
+                "min_width or min_height cannot be less than or equal to 0."
+            )
+
         self.x = x
         self.y = y
 
@@ -108,7 +128,7 @@ class BSP:
     @property
     def is_leaf(self) -> bool:
         """Whether the node is leaf or not."""
-        return not (self.left and self.right)
+        return self.left is None or self.right is None
 
     def _get_node_with_state(self, x: int, y: int, width: int, height: int) -> "BSP":
         """Initializates a BSP child node with the parent state."""
@@ -270,7 +290,7 @@ class BSP:
 
         Returns:
             A new graph where each vertex is a BSP and each edge is composed
-            of the cut direction, facing direction and the target vertex.
+            of the target BSP and its connection properties.
         """
         connections = {}
         self._connect(connections)

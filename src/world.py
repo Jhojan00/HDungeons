@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from generation import BSP, Connection, Direction, Graph, clamp
+from src.generation import BSP, Connection, Direction, Graph, clamp
 
 
 def connections_to_world(
@@ -73,7 +73,6 @@ class World:
     def __init__(
         self, rooms: list["Room"], rng: random.Random, your_soul_prob: float = 0.1
     ):
-        self._drop_without_connections(rooms)
         if not rooms:
             raise ValueError("Rooms' list must have at least one room.")
 
@@ -85,12 +84,6 @@ class World:
 
         if self.rng.random() <= your_soul_prob:
             self._spawn_your_soul()
-
-    def _drop_without_connections(self, rooms: list["Room"]) -> None:
-        """Drops any room that does not have at least one connection."""
-        for i in range(len(rooms)):
-            if not rooms[i].connections:
-                del rooms[i]
 
     def _spawn(self) -> "Room":
         """Chooses the closest room to (0, 0) as the spawn point."""

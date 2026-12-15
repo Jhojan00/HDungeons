@@ -2,15 +2,15 @@ import sys
 
 import blessed
 
-from camera import Camera
-from player import Player
-from state import State
-from ui import UI
+from src.camera import Camera
+from src.player import Player
+from src.state import State
+from src.ui import UI
 
 # === BSP Parameters ===
-SEED = 1
-BSP_WIDTH = 400
-BSP_HEIGHT = 100
+SEED = None
+BSP_WIDTH = 350
+BSP_HEIGHT = 80
 BSP_MIN_WIDTH = 50
 BSP_MIN_HEIGHT = 20
 
@@ -22,7 +22,7 @@ FRAME_DURATION = 1 / 20
 
 # === World Parameters ===
 SOUL_PROB = 0.003  # Souls per room.
-YOUR_SOUL_PROB = 0.1  # Player's soul in a world.
+YOUR_SOUL_PROB = 0.15  # Player's soul in a world.
 
 
 # === Dimensional Messages ===

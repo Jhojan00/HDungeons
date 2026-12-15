@@ -2,9 +2,9 @@ import time
 
 from blessed import Terminal
 
-from buffer import build_buffer, project_buffers, write_into_buffer
-from camera import Camera
-from state import State
+from src.buffer import build_buffer, project_buffers, write_into_buffer
+from src.camera import Camera
+from src.state import State
 
 
 class UI:
