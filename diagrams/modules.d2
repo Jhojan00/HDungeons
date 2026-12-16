@@ -1,41 +1,44 @@
-# Modules.
-Game: {
-  Buffer
-  Saver
-  State
-  Player
-  World
-  Camera
-  UI
+grid-columns: 1
+title: |md
+  # HDungeons Modules Diagram
+|
+
+# Game Setup
+
+Game Setup: {
+  Main -> State: {
+    label: Initializes
+  }
+  State -> World: {
+    label: creates
+  }
+  Generation -> World: {
+    label: generates
+  }
+  State -> Player: {
+    label: sets
+  }
+  State -> UI: {
+    label: updates
+  }
 }
 
-Terminal
+# Rendering
+Rendering: {
+  Camera -> Player: {
+    label: follows
+  }
+  Camera -> World: {
+    label: reads
+  }
+  UI -> Buffer: {
+    label: projects
+  }
+  Camera -> Buffer: {
+    label: draws
+  }
 
-# Connections.
-Game.Saver -> Game.State: {
-  label: loads
-}
-Game.State -> Game.Player: {
-  label: sets
-}
-Game.State -> Game.UI: {
-  label: updates
-}
-Game.Player -> Game.Camera: {
-  label: controls
-}
-Game.UI -> Game.Buffer: {
-  label: draws
-}
-Game.Camera -> Game.World: {
-  label: renders
-}
-Game.Camera -> Game.Buffer: {
-  label: draws
-}
-Game.Player -> Game.World: {
-  label: Interacts
-}
-Game.Buffer -> Terminal: {
-  label: outputs
+  UI -> Terminal: {
+    label: renders
+  }
 }

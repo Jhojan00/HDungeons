@@ -1,3 +1,4 @@
+import time
 import math
 import random
 import secrets
@@ -383,7 +384,7 @@ if __name__ == "__main__":
             print(world.to_str(conns))
             print(f"Seed: {seed}")
 
-            input()
+            time.sleep(1)
             os.system("clear")
 
     except KeyboardInterrupt:
