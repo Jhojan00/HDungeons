@@ -51,7 +51,7 @@ python main.py
 - (q) quit the game.
 
 ### 6. Your goal
-As the old man said, you only goal is to find your soul without losing your mind. Then you can escape and hear some advice.
+As the old man said, your only goal is to find your soul without losing your mind. Then you can escape and hear some advice.
 
 ### 7. (Optional) Tuning your game
 <details>
@@ -148,6 +148,7 @@ Lastly, did you know that terminals were not invented to support high FPS? Well,
 2. Rooms are not shrunk inside their partitions, so worlds with similar parameters look almost the same. 
 3. The room connection algorithm is slow.
 4. The main currency (*souls*) has no use yet.
+5. Some doorways may be inaccessible. When two rooms share only a very short section of wall, the doorway can end up in a corner, where the player can't reach it.
 
 ## Creating the diagrams
 Diagrams are generated with the following script:

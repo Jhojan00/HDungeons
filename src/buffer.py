@@ -43,12 +43,12 @@ def build_buffer(width: int, height: int) -> list[str]:
 
 def write_into_buffer(text: str, buffer: list[str], row: int = 0) -> None:
     """Writes a text into a buffer, truncates if not enough space."""
-    length = len(buffer[row])
+    length = len(buffer)
 
     if row >= length:
         raise ValueError("Buffer/Screen is too small to draw a text.")
 
-    if len(text) > length:
-        text = text[:length]
+    if len(text) > len(buffer[row]):
+        text = text[: len(buffer[row])]
 
     buffer[row] = text
